@@ -131,6 +131,11 @@ def pedir_mes():
         return texto
 
 
+def confirmar(mensaje):
+    """Pide confirmación s/N y devuelve True solo si la respuesta es 's'."""
+    return input(f"{mensaje} (s/N): ").strip().lower() == "s"
+
+
 # ---------------------------------------------------------------------------
 # Operaciones con gastos
 # ---------------------------------------------------------------------------
@@ -179,6 +184,62 @@ def listar_gastos(gastos, titulo="Gastos"):
     print("-" * 75)
     total = sum(gasto["importe"] for gasto in ordenados)
     print(f"{'TOTAL':<62}{total:>9.2f} CUP")
+
+
+def eliminar_gasto(gastos):
+    """Muestra los gastos numerados y elimina el elegido tras confirmar."""
+    if not gastos:
+        print("\nNo hay gastos que eliminar.")
+        return
+
+    ordenados = sorted(gastos, key=lambda gasto: gasto["fecha"], reverse=True)
+    print("\n--- Eliminar un gasto ---")
+    for numero, gasto in enumerate(ordenados, start=1):
+        print(f"{numero:>2}. {formatear_gasto(gasto)}")
+
+    while True:
+        texto = input("Número del gasto a eliminar (0 para cancelar): ").strip()
+        if texto == "0":
+            print("Operación cancelada.")
+            return
+        try:
+            numero = int(texto)
+        except ValueError:
+            print("Escribe un número válido.")
+            continue
+        if 1 <= numero <= len(ordenados):
+            break
+        print(f"Escribe un número entre 1 y {len(ordenados)}.")
+
+    gasto = ordenados[numero - 1]
+    if not confirmar(
+        f"¿Eliminar '{gasto['descripcion']}' ({gasto['importe']:.2f} CUP)?"
+    ):
+        print("Operación cancelada.")
+        return
+
+    for indice, original in enumerate(gastos):
+        if original is gasto:
+            del gastos[indice]
+            break
+
+    guardar_gastos(gastos)
+    print(f"Gasto eliminado: {gasto['descripcion']}.")
+
+
+def eliminar_todos_los_gastos(gastos):
+    """Borra todos los gastos si el usuario lo confirma."""
+    if not gastos:
+        print("\nNo hay gastos que eliminar.")
+        return
+
+    if not confirmar(f"¿Seguro que quieres eliminar los {len(gastos)} gastos?"):
+        print("Operación cancelada.")
+        return
+
+    gastos.clear()
+    guardar_gastos(gastos)
+    print("Todos los gastos han sido eliminados.")
 
 
 def totales_por_categoria(gastos):
@@ -292,18 +353,20 @@ def mostrar_menu():
 5. Filtrar por categoría
 6. Ver gráfico por categoría
 7. Exportar a CSV
+8. Eliminar un gasto
+9. Eliminar todos los gastos
 0. Salir
 ======================================"""
     )
 
 
 def pedir_opcion():
-    """Pide una opción del menú y comprueba que esté entre 0 y 7."""
+    """Pide una opción del menú y comprueba que esté entre 0 y 9."""
     while True:
         opcion = input("Elige una opción: ").strip()
-        if opcion in {"0", "1", "2", "3", "4", "5", "6", "7"}:
+        if opcion in {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}:
             return opcion
-        print("Opción no válida. Escribe un número del 0 al 7.")
+        print("Opción no válida. Escribe un número del 0 al 9.")
 
 
 def main():
@@ -329,6 +392,10 @@ def main():
             mostrar_grafico(gastos)
         elif opcion == "7":
             exportar_csv(gastos)
+        elif opcion == "8":
+            eliminar_gasto(gastos)
+        elif opcion == "9":
+            eliminar_todos_los_gastos(gastos)
         else:
             guardar_gastos(gastos)
             print("Datos guardados. ¡Hasta pronto!")
