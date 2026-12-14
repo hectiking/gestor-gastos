@@ -1,9 +1,9 @@
 # Gestor de gastos (CLI, CUP)
 
 Programa de consola en Python para registrar gastos personales, consultarlos,
-filtrarlos, ver totales por categoría y exportarlos a CSV. Los importes se
-expresan en pesos cubanos (CUP). No usa librerías externas: solo la librería
-estándar.
+filtrarlos, eliminarlos, ver totales por categoría y exportarlos a CSV. Los
+importes se expresan en pesos cubanos (CUP). No usa librerías externas: solo la
+librería estándar.
 
 ## Requisitos
 
@@ -55,6 +55,8 @@ gasto, así que también puedes empezar con la lista vacía.
 | 5 | Filtrar los gastos de una categoría |
 | 6 | Ver un gráfico de barras por categoría |
 | 7 | Exportar todos los gastos a `export.csv` |
+| 8 | Eliminar un gasto por número |
+| 9 | Eliminar todos los gastos (con confirmación) |
 | 0 | Guardar y salir |
 
 ## Ejemplo de uso
@@ -122,7 +124,7 @@ cada vez que añades un gasto o sales con la opción 0.
 
 ## Validaciones
 
-- La opción del menú debe ser un número del 0 al 7.
+- La opción del menú debe ser un número del 0 al 9.
 - La fecha debe existir y llevar dos dígitos en mes y día (`2026-01-05`, no
   `2026-1-5`). Se rechazan cosas como `2026-02-30`.
 - El mes del filtro debe ser `AAAA-MM` con dos dígitos.
@@ -137,8 +139,8 @@ cada vez que añades un gasto o sales con la opción 0.
 | Bloque | Funciones | Responsabilidad |
 |--------|-----------|-----------------|
 | Persistencia | `cargar_gastos`, `guardar_gastos` | Leer y escribir `gastos.json` |
-| Validación | `pedir_texto`, `pedir_fecha`, `pedir_importe`, `pedir_mes`, `normalizar_categoria`, `pedir_categoria` | Pedir datos hasta que sean válidos |
-| Gestión | `agregar_gasto`, `listar_gastos`, `formatear_gasto`, `totales_por_categoria`, `mostrar_totales`, `filtrar_por_mes`, `filtrar_por_categoria` | Crear, mostrar y agrupar gastos |
+| Validación | `pedir_texto`, `pedir_fecha`, `pedir_importe`, `pedir_mes`, `normalizar_categoria`, `pedir_categoria`, `confirmar` | Pedir datos y confirmaciones hasta que sean válidos |
+| Gestión | `agregar_gasto`, `listar_gastos`, `formatear_gasto`, `eliminar_gasto`, `eliminar_todos_los_gastos`, `totales_por_categoria`, `mostrar_totales`, `filtrar_por_mes`, `filtrar_por_categoria` | Crear, mostrar, borrar y agrupar gastos |
 | Extras | `mostrar_grafico`, `exportar_csv` | Gráfico de barras y exportación |
 | Interfaz | `mostrar_menu`, `pedir_opcion`, `main`, `menu_filtrar_por_mes`, `menu_filtrar_por_categoria` | Menú y flujo del programa |
 
@@ -147,7 +149,8 @@ Flujo general:
 1. `main()` llama una vez a `cargar_gastos()` y guarda la lista en memoria.
 2. El menú se repite hasta que eliges 0.
 3. Al añadir un gasto se modifica la lista y se llama a `guardar_gastos()`.
-4. Al salir con 0 se vuelve a guardar por seguridad.
+4. Al borrar uno o todos se modifica la lista y se guarda inmediatamente.
+5. Al salir con 0 se vuelve a guardar por seguridad.
 
 ## Gráfico de barras
 
@@ -160,6 +163,17 @@ La opción 7 escribe `export.csv` con cabecera
 `fecha,categoria,descripcion,importe`, ordenado por fecha ascendente y en UTF-8.
 Se puede abrir con LibreOffice Calc, Excel o cualquier editor de texto. Los
 importes están en CUP y usan punto decimal en el CSV.
+
+## Eliminar gastos
+
+La opción 8 muestra los gastos numerados en el mismo orden que el listado, pide
+un número (`0` cancela), pide confirmación `s/N` y borra el gasto elegido. La
+opción 9 vacía toda la lista, también con confirmación. En ambos casos el cambio
+se guarda inmediatamente en `gastos.json` y no se puede deshacer.
+
+El borrado usa la identidad del diccionario elegido, no su posición en la lista
+original. Así se evita borrar otro gasto cuando la lista mostrada está ordenada
+por fecha y la lista guardada está en orden de inserción.
 
 ## Pruebas manuales realizadas
 
@@ -186,8 +200,15 @@ importes están en CUP y usan punto decimal en el CSV.
 | 19 | Exportar sin gastos | Opción 7 con lista vacía | `No hay gastos que exportar` | ✅ |
 | 20 | JSON corrupto | Escribir `{esto no es json` en `gastos.json` y ejecutar | Aviso y arranque con lista vacía | ✅ |
 | 21 | JSON que no es lista | Escribir `{"a": 1}` en `gastos.json` y ejecutar | Aviso y arranque con lista vacía | ✅ |
-| 22 | Opción de menú inválida | Escribir `9` o `hola` | `Opción no válida` y vuelve a pedir | ✅ |
+| 22 | Opción de menú inválida | Escribir `10` o `hola` | `Opción no válida` y vuelve a pedir | ✅ |
 | 23 | Salida forzada | `Ctrl + C` o cerrar la entrada (`python3 gastos.py </dev/null`) | `Saliendo del gestor de gastos` sin traceback | ✅ |
+| 24 | Eliminar un gasto | Opción 8, elegir `2` y confirmar `s` | Se elimina Metro y el total baja a `90.80 CUP` | ✅ |
+| 25 | Cancelar selección | Opción 8 y escribir `0` | `Operación cancelada` sin cambios | ✅ |
+| 26 | Número inválido al borrar | Opción 8 con `abc` y `99` | Mensajes y vuelve a pedir | ✅ |
+| 27 | Cancelar borrado | Opción 8, elegir `2` y responder `n` | No se elimina nada | ✅ |
+| 28 | Eliminar todos | Opción 9 y confirmar `s` | Lista vacía y JSON con `[]` | ✅ |
+| 29 | Cancelar borrar todos | Opción 9 y responder `n` | No se elimina nada | ✅ |
+| 30 | Borrar sin gastos | Opción 8 o 9 con lista vacía | `No hay gastos que eliminar` | ✅ |
 
 ## Reiniciar los datos
 
@@ -204,9 +225,9 @@ Si borras `export.csv`, se volverá a crear en la siguiente exportación.
 
 - Los importes se guardan como `float`; para contabilidad exacta convendría
   usar `Decimal` o céntimos enteros.
-- No hay editar ni borrar gastos individuales.
+- No hay edición de gastos; el borrado es por número y no se puede deshacer.
 - La moneda está fija en pesos cubanos (CUP).
-- Ideas para ampliar: `id` por gasto, editar/borrar, presupuesto mensual,
+- Ideas para ampliar: `id` por gasto, editar gastos, presupuesto mensual,
   `argparse` para uso no interactivo, `sqlite3` y tests con `pytest`.
 
 ## Licencia
