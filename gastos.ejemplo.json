@@ -1,0 +1,26 @@
+[
+  {
+    "fecha": "2026-12-01",
+    "categoria": "comida",
+    "descripcion": "Supermercado",
+    "importe": 45.9
+  },
+  {
+    "fecha": "2026-12-05",
+    "categoria": "transporte",
+    "descripcion": "Metro",
+    "importe": 20.0
+  },
+  {
+    "fecha": "2026-11-20",
+    "categoria": "ocio",
+    "descripcion": "Cine",
+    "importe": 12.5
+  },
+  {
+    "fecha": "2026-12-10",
+    "categoria": "comida",
+    "descripcion": "Restaurante",
+    "importe": 32.4
+  }
+]
