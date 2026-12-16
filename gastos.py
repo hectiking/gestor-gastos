@@ -13,6 +13,19 @@ from pathlib import Path
 
 RUTA_DATOS = Path(__file__).parent / "gastos.json"
 RUTA_EXPORT = Path(__file__).parent / "export.csv"
+
+# Colores ANSI para categorías
+COLOR_CATEGORIAS = {
+    "comida": "\033[32m",    # Verde
+    "transporte": "\033[34m", # Azul
+    "servicios": "\033[33m",  # Amarillo
+    "educacion": "\033[35m",  # Magenta
+    "salud": "\033[36m",      # Cyan
+    "entretenimiento": "\033[31m", # Rojo
+}
+
+RESET = "\033[0m"
+BOLD = "\033[1m"
 ANCHO_BARRA = 40
 
 
@@ -50,90 +63,24 @@ def guardar_gastos(gastos):
 
 
 # ---------------------------------------------------------------------------
-# Entrada y validación de datos
+# Colores y formato
 # ---------------------------------------------------------------------------
 
-def pedir_texto(mensaje):
-    """Pide un texto no vacío hasta que el usuario escriba algo."""
-    while True:
-        texto = input(mensaje).strip()
-        if texto:
-            return texto
-        print("El campo no puede estar vacío.")
+def color_categoria(categoria):
+    """Devuelve el texto de la categoría con color ANSI correspondiente."""
+    color = COLOR_CATEGORIAS.get(categoria, RESET)
+    return f"{color}{categoria.capitalize()}{RESET}"
 
 
-def pedir_fecha():
-    """Pide una fecha en formato AAAA-MM-DD y comprueba que exista."""
-    while True:
-        texto = input("Fecha (AAAA-MM-DD): ").strip()
-        try:
-            fecha = datetime.strptime(texto, "%Y-%m-%d")
-        except ValueError:
-            print("Fecha no válida. Usa el formato AAAA-MM-DD, por ejemplo 2026-12-14.")
-            continue
-
-        if fecha.strftime("%Y-%m-%d") != texto:
-            print("Usa dos dígitos para el mes y el día, por ejemplo 2026-01-05.")
-            continue
-
-        return texto
-
-
-def pedir_importe():
-    """Pide un importe mayor que cero. Acepta coma o punto como decimal."""
-    while True:
-        texto = input("Importe en CUP (ej. 12,50): ").strip().replace(",", ".")
-        try:
-            importe = float(texto)
-        except ValueError:
-            print("Importe no válido. Escribe un número, por ejemplo 12.50.")
-            continue
-
-        if not math.isfinite(importe) or importe <= 0:
-            print("El importe debe ser un número mayor que cero.")
-            continue
-
-        return round(importe, 2)
-
-
-def normalizar_categoria(texto):
-    """Pasa a minúsculas y quita tildes para agrupar categorías iguales.
-
-    Así "Comida", "comida" y "COMIDA" cuentan como la misma categoría.
-    """
-    sin_tildes = "".join(
-        caracter
-        for caracter in unicodedata.normalize("NFKD", texto)
-        if not unicodedata.combining(caracter)
+def formatear_gasto(gasto):
+    """Devuelve una línea de tabla alineada para un gasto."""
+    categoria_color = color_categoria(gasto["categoria"])
+    return (
+        f"{gasto['fecha']:<10}  "
+        f"{categoria_color:<16}  "
+        f"{gasto['descripcion'][:30]:<30}  "
+        f"{gasto['importe']:>9.2f} CUP"
     )
-    return " ".join(sin_tildes.lower().split())
-
-
-def pedir_categoria():
-    """Pide una categoría y la devuelve normalizada."""
-    return normalizar_categoria(pedir_texto("Categoría: "))
-
-
-def pedir_mes():
-    """Pide un mes en formato AAAA-MM y comprueba que sea válido."""
-    while True:
-        texto = input("Mes (AAAA-MM, ej. 2026-12): ").strip()
-        try:
-            fecha = datetime.strptime(texto, "%Y-%m")
-        except ValueError:
-            print("Mes no válido. Usa el formato AAAA-MM, por ejemplo 2026-12.")
-            continue
-
-        if fecha.strftime("%Y-%m") != texto:
-            print("Usa dos dígitos para el mes, por ejemplo 2026-01.")
-            continue
-
-        return texto
-
-
-def confirmar(mensaje):
-    """Pide confirmación s/N y devuelve True solo si la respuesta es 's'."""
-    return input(f"{mensaje} (s/N): ").strip().lower() == "s"
 
 
 # ---------------------------------------------------------------------------
@@ -156,17 +103,7 @@ def agregar_gasto(gastos):
     }
     gastos.append(gasto)
     guardar_gastos(gastos)
-    print(f"Gasto añadido: {descripcion} ({importe:.2f} CUP) en {categoria.capitalize()}.")
-
-
-def formatear_gasto(gasto):
-    """Devuelve una línea de tabla alineada para un gasto."""
-    return (
-        f"{gasto['fecha']:<10}  "
-        f"{gasto['categoria'].capitalize():<16}  "
-        f"{gasto['descripcion'][:30]:<30}  "
-        f"{gasto['importe']:>9.2f} CUP"
-    )
+    print(f"✓ Gasto añadido: {descripcion} ({importe:.2f} CUP) en {categoria.capitalize()}.")
 
 
 def listar_gastos(gastos, titulo="Gastos"):
@@ -183,7 +120,8 @@ def listar_gastos(gastos, titulo="Gastos"):
         print(formatear_gasto(gasto))
     print("-" * 75)
     total = sum(gasto["importe"] for gasto in ordenados)
-    print(f"{'TOTAL':<62}{total:>9.2f} CUP")
+    # Total en negrita y verde
+    print(f"{BOLD}{'TOTAL':<62}{total:>9.2f} CUP{RESET}")
 
 
 def eliminar_gasto(gastos):
@@ -195,6 +133,7 @@ def eliminar_gasto(gastos):
     ordenados = sorted(gastos, key=lambda gasto: gasto["fecha"], reverse=True)
     print("\n--- Eliminar un gasto ---")
     for numero, gasto in enumerate(ordenados, start=1):
+        categoria_color = color_categoria(gasto["categoria"])
         print(f"{numero:>2}. {formatear_gasto(gasto)}")
 
     while True:
@@ -224,7 +163,7 @@ def eliminar_gasto(gastos):
             break
 
     guardar_gastos(gastos)
-    print(f"Gasto eliminado: {gasto['descripcion']}.")
+    print(f"✓ Gasto eliminado: {gasto['descripcion']}.")
 
 
 def eliminar_todos_los_gastos(gastos):
@@ -239,7 +178,7 @@ def eliminar_todos_los_gastos(gastos):
 
     gastos.clear()
     guardar_gastos(gastos)
-    print("Todos los gastos han sido eliminados.")
+    print("✓ Todos los gastos han sido eliminados.")
 
 
 def totales_por_categoria(gastos):
@@ -262,9 +201,12 @@ def mostrar_totales(gastos):
     print("\n--- Total por categoría ---")
     for categoria, total in totales.items():
         porcentaje = total / total_general * 100
-        print(f"{categoria.capitalize():<20} {total:>10.2f} CUP  ({porcentaje:>5.1f} %)")
+        # Categoría con color
+        cat_color = color_categoria(categoria)
+        print(f"{cat_color:<20} {total:>10.2f} CUP  ({porcentaje:>5.1f} %)")
     print("-" * 46)
-    print(f"{'TOTAL':<20} {total_general:>10.2f} CUP")
+    # Total general en negrita
+    print(f"{BOLD}{'TOTAL':<20} {total_general:>10.2f} CUP{RESET}")
 
 
 def filtrar_por_mes(gastos, mes):
@@ -277,28 +219,6 @@ def filtrar_por_categoria(gastos, categoria):
     return [gasto for gasto in gastos if gasto["categoria"] == categoria]
 
 
-def menu_filtrar_por_mes(gastos):
-    """Pide un mes, filtra y muestra los gastos de ese mes."""
-    if not gastos:
-        print("\nNo hay gastos registrados.")
-        return
-
-    mes = pedir_mes()
-    resultados = filtrar_por_mes(gastos, mes)
-    listar_gastos(resultados, f"Gastos de {mes}")
-
-
-def menu_filtrar_por_categoria(gastos):
-    """Pide una categoría, filtra y muestra sus gastos."""
-    if not gastos:
-        print("\nNo hay gastos registrados.")
-        return
-
-    categoria = pedir_categoria()
-    resultados = filtrar_por_categoria(gastos, categoria)
-    listar_gastos(resultados, f"Gastos de {categoria.capitalize()}")
-
-
 def mostrar_grafico(gastos):
     """Dibuja barras horizontales con # para el total de cada categoría."""
     totales = totales_por_categoria(gastos)
@@ -309,9 +229,13 @@ def mostrar_grafico(gastos):
     maximo = max(totales.values())
     print("\n--- Gráfico por categoría ---")
     for categoria, total in totales.items():
+        # Usar color para el nombre de la categoría
+        cat_color = color_categoria(categoria)
         largo = max(1, round(total / maximo * ANCHO_BARRA))
         barra = "#" * largo
-        print(f"{categoria.capitalize():<18} {barra} {total:.2f} CUP")
+        # Barra vacía para el resto
+        barra_vacia = " " * (ANCHO_BARRA - largo)
+        print(f"{cat_color:<18} [{barra}{barra_vacia}] {total:.2f} CUP")
 
 
 def exportar_csv(gastos):
@@ -356,7 +280,7 @@ def mostrar_menu():
 8. Eliminar un gasto
 9. Eliminar todos los gastos
 0. Salir
-======================================"""
+===================================="""
     )
 
 
@@ -401,7 +325,7 @@ def main():
             print("Datos guardados. ¡Hasta pronto!")
             break
 
-        input("\nPulsa Enter para volver al menú...")
+        # Removido input("\nPulsa Enter para volver al menú...") para fluidez continua
 
 
 if __name__ == "__main__":
