@@ -30,6 +30,93 @@ ANCHO_BARRA = 40
 
 
 # ---------------------------------------------------------------------------
+# Entrada y validación de datos
+# ---------------------------------------------------------------------------
+
+def pedir_texto(mensaje):
+    """Pide un texto no vacío hasta que el usuario escriba algo."""
+    while True:
+        texto = input(mensaje).strip()
+        if texto:
+            return texto
+        print("El campo no puede estar vacío.")
+
+
+def pedir_fecha():
+    """Pide una fecha en formato AAAA-MM-DD y comprueba que exista."""
+    while True:
+        texto = input("Fecha (AAAA-MM-DD): ").strip()
+        try:
+            fecha = datetime.strptime(texto, "%Y-%m-%d")
+        except ValueError:
+            print("Fecha no válida. Usa el formato AAAA-MM-DD, por ejemplo 2026-12-14.")
+            continue
+
+        if fecha.strftime("%Y-%m-%d") != texto:
+            print("Usa dos dígitos para el mes y el día, por ejemplo 2026-01-05.")
+            continue
+
+        return texto
+
+
+def pedir_importe():
+    """Pide un importe mayor que cero. Acepta coma o punto como decimal."""
+    while True:
+        texto = input("Importe en CUP (ej. 12,50): ").strip().replace(",", ".")
+        try:
+            importe = float(texto)
+        except ValueError:
+            print("Importe no válido. Escribe un número, por ejemplo 12.50.")
+            continue
+
+        if not math.isfinite(importe) or importe <= 0:
+            print("El importe debe ser un número mayor que cero.")
+            continue
+
+        return round(importe, 2)
+
+
+def normalizar_categoria(texto):
+    """Pasa a minúsculas y quita tildes para agrupar categorías iguales.
+
+    Así "Comida", "comida" y "COMIDA" cuentan como la misma categoría.
+    """
+    sin_tildes = "".join(
+        caracter
+        for caracter in unicodedata.normalize("NFKD", texto)
+        if not unicodedata.combining(caracter)
+    )
+    return " ".join(sin_tildes.lower().split())
+
+
+def pedir_categoria():
+    """Pide una categoría y la devuelve normalizada."""
+    return normalizar_categoria(pedir_texto("Categoría: "))
+
+
+def pedir_mes():
+    """Pide un mes en formato AAAA-MM y comprueba que sea válido."""
+    while True:
+        texto = input("Mes (AAAA-MM, ej. 2026-12): ").strip()
+        try:
+            fecha = datetime.strptime(texto, "%Y-%m")
+        except ValueError:
+            print("Mes no válido. Usa el formato AAAA-MM, por ejemplo 2026-12.")
+            continue
+
+        if fecha.strftime("%Y-%m") != texto:
+            print("Usa dos dígitos para el mes, por ejemplo 2026-01.")
+            continue
+
+        return texto
+
+
+def confirmar(mensaje):
+    """Pide confirmación s/N y devuelve True solo si la respuesta es 's'."""
+    return input(f"{mensaje} (s/N): ").strip().lower() == "s"
+
+
+# ---------------------------------------------------------------------------
 # Persistencia
 # ---------------------------------------------------------------------------
 
